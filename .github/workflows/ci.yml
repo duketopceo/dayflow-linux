@@ -2,53 +2,12 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [master]
   pull_request:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: engine
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version-file: engine/go.mod
-          cache-dependency-path: engine/go.sum
-      - name: Build
-        run: go build ./...
-      - name: Vet
-        run: go vet ./...
-      - name: Format check
-        run: test -z "$(gofmt -l .)"
-      - name: Test
-        run: go test ./...
-      - name: Portal helper build check
-        # app/portal-capture is a separate module (cgo + libpipewire) — keep
-        # it compiling so the helper can't rot ahead of U7 packaging.
-        # CGO_CFLAGS_ALLOW: libpipewire's pkg-config emits -fno-strict-overflow,
-        # which the cgo security allowlist rejects without this pattern.
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libpipewire-0.3-dev
-          CGO_CFLAGS_ALLOW='-f.*' go -C app/portal-capture build ./...
-          CGO_CFLAGS_ALLOW='-f.*' go -C app/portal-capture vet ./...
-          CGO_CFLAGS_ALLOW='-f.*' go -C app/portal-capture test ./...
-          test -z "$(gofmt -l app/portal-capture)"
-        working-directory: .
-      - name: Install-script battery
-        run: bash scripts/test-install.sh
-        working-directory: .
+  validate:
+    uses: duketopceo/omarchy-plugins/.github/workflows/standalone-plugin.yml@main
