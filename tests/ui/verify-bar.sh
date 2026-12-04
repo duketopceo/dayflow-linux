@@ -17,6 +17,7 @@ R=$TMP/root; mkdir -p "$R/Commons" "$R/Ui" "$TMP/bin-with" "$TMP/bin-without" "$
 
 ln -s "$ROOT_REPO/BarWidget.qml" "$R/BarWidget.qml"
 ln -s "$ROOT_REPO/AppLauncher.qml" "$R/AppLauncher.qml"
+ln -s "$ROOT_REPO/Glyphs.js" "$R/Glyphs.js"
 
 cat > "$R/Commons/qmldir" <<'E'
 module qs.Commons

@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Glyphs.js" as Glyphs
 
 // Full-view body - the section rail, header and pane host shared by the
 // plugin's FullView window and the desktop app shell. Each feature pane
@@ -16,6 +17,20 @@ Item {
   // App-only preferences (AppPrefs); null in the plugin's Full view.
   property var appPrefs: null
   property string section: "today"
+  property bool showSearchTrigger: false
+  signal searchRequested()
+
+  function sectionIcon(key) {
+    if (key === "today") return Glyphs.today
+    if (key === "week") return Glyphs.week
+    if (key === "standup") return Glyphs.standup
+    if (key === "ask") return Glyphs.ask
+    if (key === "agents") return Glyphs.agentSession
+    if (key === "timelapse") return Glyphs.timelapse
+    if (key === "context") return Glyphs.context
+    if (key === "settings") return Glyphs.settings
+    return ""
+  }
 
   // Rail model - later feature units append their pane entries here.
   // An entry with `tab` hosts a popup tab component (EmbeddedTab.qml) and
@@ -487,43 +502,174 @@ Item {
           anchors.margins: Style.space(compactLayout ? 10 : 12)
           spacing: Style.space(4)
 
-          Text {
-            text: "Dayflow"
-            color: root.dayflow ? root.dayflow.foreground : "white"
-            font.family: root.dayflow ? root.dayflow.fontFamily : ""
-            font.pixelSize: Style.font.subtitle
-            font.bold: true
+          Row {
+            width: parent.width
+            spacing: Style.space(6)
             bottomPadding: Style.space(6)
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: Glyphs.recording
+              textFormat: Text.PlainText
+              color: root.dayflow
+                ? (root.dayflow.paused ? root.dayflow.dim : Commons.Color.accent)
+                : "white"
+              font.family: root.dayflow ? root.dayflow.fontFamily : ""
+              font.pixelSize: Style.font.subtitle
+            }
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Dayflow"
+              textFormat: Text.PlainText
+              color: root.dayflow ? root.dayflow.foreground : "white"
+              font.family: root.dayflow ? root.dayflow.fontFamily : ""
+              font.pixelSize: Style.font.subtitle
+              font.bold: true
+            }
           }
+
+          // Quick search trigger pill (desktop app wires Ctrl+K here).
+          Rectangle {
+            visible: root.showSearchTrigger
+            width: parent.width
+            height: Style.space(30)
+            radius: Style.cornerRadius
+            color: searchBtnMa.containsMouse
+              ? (root.dayflow ? root.dayflow.fgFill(0.09) : "transparent")
+              : (root.dayflow ? root.dayflow.fgFill(0.04) : "transparent")
+            border.color: searchBtnMa.containsMouse
+              ? (root.dayflow ? root.dayflow.accentFill(0.45) : "transparent")
+              : (root.dayflow ? root.dayflow.fgFill(0.11) : "transparent")
+            scale: searchBtnMa.pressed ? 0.97 : 1.0
+            Behavior on scale { SpringAnimation { spring: 16; damping: 0.72; epsilon: 0.005 } }
+
+            Row {
+              anchors.fill: parent
+              anchors.leftMargin: Style.space(9)
+              anchors.rightMargin: Style.space(8)
+              spacing: Style.space(6)
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Glyphs.magnify
+                textFormat: Text.PlainText
+                color: root.dayflow ? root.dayflow.dim : "gray"
+                font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                font.pixelSize: Style.font.caption
+              }
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - Style.space(48)
+                text: "Search"
+                textFormat: Text.PlainText
+                color: root.dayflow ? root.dayflow.dim : "gray"
+                font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
+              }
+
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "^K"
+                textFormat: Text.PlainText
+                color: root.dayflow ? root.dayflow.dim : "gray"
+                opacity: 0.75
+                font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                font.pixelSize: Style.font.caption
+              }
+            }
+
+            MouseArea {
+              id: searchBtnMa
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.searchRequested()
+            }
+          }
+
+          Item { visible: root.showSearchTrigger; width: 1; height: Style.space(4) }
 
           Repeater {
             model: root.sections
 
             delegate: Rectangle {
               required property var modelData
+              required property int index
+              readonly property bool active: root.section === modelData.key
               width: parent.width
-              height: Style.space(28)
+              height: Style.space(32)
               radius: Style.cornerRadius
-              color: root.section === modelData.key
-                ? (root.dayflow ? root.dayflow.accentFill(0.14) : "transparent")
+              color: active
+                ? (root.dayflow ? root.dayflow.accentFill(0.15) : "transparent")
                 : (railMouse.containsMouse
-                    ? (root.dayflow ? root.dayflow.fgFill(0.06) : "transparent")
+                    ? (root.dayflow ? root.dayflow.fgFill(0.07) : "transparent")
                     : "transparent")
-              border.color: root.section === modelData.key
-                ? (root.dayflow ? root.dayflow.accentFill(0.4) : "transparent")
+              border.color: active
+                ? (root.dayflow ? root.dayflow.accentFill(0.38) : "transparent")
                 : "transparent"
+              scale: railMouse.pressed ? 0.97 : 1.0
+              Behavior on scale { SpringAnimation { spring: 16; damping: 0.72; epsilon: 0.005 } }
 
-              Text {
-                anchors.verticalCenter: parent.verticalCenter
+              // Active accent indicator bar.
+              Rectangle {
                 anchors.left: parent.left
-                anchors.leftMargin: Style.space(8)
-                text: modelData.label
-                textFormat: Text.PlainText
-                color: root.section === modelData.key
-                  ? (root.dayflow ? root.dayflow.foreground : "white")
-                  : (root.dayflow ? root.dayflow.dim : "gray")
-                font.family: root.dayflow ? root.dayflow.fontFamily : ""
-                font.pixelSize: Style.font.body
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Style.space(3)
+                width: Style.space(3)
+                height: active ? Style.space(16) : 0
+                radius: width / 2
+                color: Commons.Color.accent
+                opacity: active ? 1 : 0
+                Behavior on height { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+              }
+
+              Row {
+                anchors.fill: parent
+                anchors.leftMargin: Style.space(11)
+                anchors.rightMargin: Style.space(8)
+                spacing: Style.space(8)
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: root.sectionIcon(modelData.key)
+                  textFormat: Text.PlainText
+                  color: active
+                    ? Commons.Color.accent
+                    : (railMouse.containsMouse
+                        ? (root.dayflow ? root.dayflow.foreground : "white")
+                        : (root.dayflow ? root.dayflow.dim : "gray"))
+                  font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                  font.pixelSize: Style.font.body
+                }
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width - Style.space(34)
+                  text: modelData.label
+                  textFormat: Text.PlainText
+                  color: active || railMouse.containsMouse
+                    ? (root.dayflow ? root.dayflow.foreground : "white")
+                    : (root.dayflow ? root.dayflow.dim : "gray")
+                  font.bold: active
+                  font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                  font.pixelSize: Style.font.body
+                  elide: Text.ElideRight
+                }
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: active || railMouse.containsMouse
+                  text: String(index + 1)
+                  textFormat: Text.PlainText
+                  color: root.dayflow ? root.dayflow.dim : "gray"
+                  opacity: 0.65
+                  font.family: root.dayflow ? root.dayflow.fontFamily : ""
+                  font.pixelSize: Style.font.caption
+                }
               }
 
               MouseArea {
@@ -607,7 +753,20 @@ Item {
             : root.section === "context" ? "ContextPane.qml"
             : root.section === "agents" ? "AgentsPane.qml"
             : "TodayPane.qml"
-          onLoaded: item.host = root
+          onLoaded: {
+            item.host = root
+            paneFade.restart()
+          }
+        }
+
+        NumberAnimation {
+          id: paneFade
+          target: paneLoader
+          property: "opacity"
+          from: 0.72
+          to: 1.0
+          duration: 140
+          easing.type: Easing.OutCubic
         }
 
         // Standup, Ask and Settings all load EmbeddedTab.qml, so the Loader's

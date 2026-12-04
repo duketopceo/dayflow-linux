@@ -12,9 +12,9 @@ Rectangle {
   required property var pal
   required property var svc
 
-  height: Style.space(30)
+  height: Style.space(34)
   color: pal ? pal.fgFill(0.04) : "transparent"
-  border.color: pal ? pal.fgFill(0.08) : "transparent"
+  border.color: pal ? pal.fgFill(0.09) : "transparent"
 
   // Unit rows shown when the detail row is open.
   property bool detailOpen: false
@@ -54,11 +54,21 @@ Rectangle {
     spacing: Style.space(10)
 
     Rectangle {
+      id: statusDot
       anchors.verticalCenter: parent.verticalCenter
       width: Style.space(8)
       height: width
       radius: width / 2
       color: root.stateColor
+      readonly property bool livePulse: svc.engineAvailable
+        && (svc.captureState === "recording" || svc.summarizerRunning)
+      opacity: livePulse ? 1.0 : 0.9
+      SequentialAnimation on opacity {
+        running: statusDot.livePulse
+        loops: Animation.Infinite
+        NumberAnimation { from: 1.0; to: 0.42; duration: 1100; easing.type: Easing.InOutSine }
+        NumberAnimation { from: 0.42; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
+      }
     }
 
     Text {

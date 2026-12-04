@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtCore as Core
+import qs.Commons as Commons
 import Dayflow.App
 
 // Window host. AppShell (repo root, shared QML) is the section rail, the lazy
@@ -10,7 +11,7 @@ Window {
   id: win
   title: "Dayflow"
   visible: false
-  color: "#101315"
+  color: Commons.Color.background
   width: persist.width
   height: persist.height
   minimumWidth: 840

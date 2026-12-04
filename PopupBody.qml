@@ -28,11 +28,18 @@ import qs.Ui
               spacing: Style.space(5)
 
               Rectangle {
+                id: popupDot
                 width: Style.space(7)
                 height: Style.space(7)
                 radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 color: dayflow.paused ? Commons.Color.urgent : Commons.Color.accent
+                SequentialAnimation on opacity {
+                  running: !dayflow.paused && dayflow.configured
+                  loops: Animation.Infinite
+                  NumberAnimation { from: 1.0; to: 0.42; duration: 1100; easing.type: Easing.InOutSine }
+                  NumberAnimation { from: 0.42; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
+                }
               }
 
               Text {
@@ -59,63 +66,28 @@ import qs.Ui
             }
           }
 
-          Rectangle {
+          PanelButton {
             id: expandBtn
-            height: Style.space(26)
-            width: exg.implicitWidth + Style.space(14)
-            radius: Style.cornerRadius
-            color: mexg.containsMouse ? dayflow.accentFill(0.12) : "transparent"
-            border.color: dayflow.accentFill(0.5)
-
-            Text {
-              id: exg
-              anchors.centerIn: parent
-              text: dayflow.expanded ? "Shrink" : "Expand"
-              textFormat: Text.PlainText
-              color: dayflow.foreground
-              font.family: dayflow.fontFamily
-              font.pixelSize: Style.font.caption
-            }
-
-            MouseArea {
-              id: mexg
-              anchors.fill: parent
-              hoverEnabled: true
-              onClicked: {
-                dayflow.expanded = !dayflow.expanded
-                persistExpandedProc.command = ["dayflow", "config", "set", "panel_expanded",
-                  dayflow.expanded ? "true" : "false"]
-                persistExpandedProc.running = true
-              }
+            pal: dayflow
+            compact: true
+            frame: "quiet"
+            text: dayflow.expanded ? "Shrink" : "Expand"
+            onClicked: {
+              dayflow.expanded = !dayflow.expanded
+              persistExpandedProc.command = ["dayflow", "config", "set", "panel_expanded",
+                dayflow.expanded ? "true" : "false"]
+              persistExpandedProc.running = true
             }
           }
 
-          Rectangle {
+          PanelButton {
             id: toggleBtn
-            height: Style.space(26)
-            width: tgl.implicitWidth + Style.space(16)
-            radius: Style.cornerRadius
-            color: dayflow.paused
-              ? dayflow.accentFill(0.15)
-              : (mtgl.containsMouse ? dayflow.accentFill(0.12) : "transparent")
-            border.color: dayflow.accentFill(0.5)
-
-            Text {
-              id: tgl
-              anchors.centerIn: parent
-              text: dayflow.paused ? "Resume capture" : "Pause"
-              textFormat: Text.PlainText
-              color: dayflow.foreground
-              font.family: dayflow.fontFamily
-              font.pixelSize: Style.font.caption
-            }
-
-            MouseArea {
-              id: mtgl
-              anchors.fill: parent
-              hoverEnabled: true
-              onClicked: { dayflow.uilog("expand toggle"); toggleProc.running = true }
-            }
+            pal: dayflow
+            compact: true
+            frame: "accent"
+            selected: dayflow.paused
+            text: dayflow.paused ? "Resume capture" : "Pause"
+            onClicked: { dayflow.uilog("expand toggle"); toggleProc.running = true }
           }
         }
 

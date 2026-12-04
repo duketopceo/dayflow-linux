@@ -9,7 +9,7 @@
 //   play_box_outline U+F0D7A
 .pragma library
 
-var recording      = String.fromCodePoint(0xF0CA2)
+var recording      = String.fromCodePoint(0xF0EC5)
 var paused         = String.fromCodePoint(0xF03E6)
 var stalled        = String.fromCodePoint(0xF05D6)
 var missing        = String.fromCodePoint(0xF0B8F)
@@ -22,3 +22,11 @@ var chevronRight   = String.fromCodePoint(0xF0142)
 var magnify        = String.fromCodePoint(0xF0349)
 var agentSession   = String.fromCodePoint(0xF167E)
 var timelapse      = String.fromCodePoint(0xF0D7A)
+var today          = String.fromCodePoint(0xF00F6)
+var week           = String.fromCodePoint(0xF00F5)
+var standup        = String.fromCodePoint(0xF09ED)
+var ask            = String.fromCodePoint(0xF0EDE)
+var context        = String.fromCodePoint(0xF0D8D)
+var settings       = String.fromCodePoint(0xF08BB)
+var refresh        = String.fromCodePoint(0xF0450)
+var close          = String.fromCodePoint(0xF0156)

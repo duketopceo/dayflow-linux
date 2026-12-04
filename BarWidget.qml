@@ -1,16 +1,20 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons as Commons
 import qs.Ui
+import "Glyphs.js" as Glyphs
 
 BarWidget {
   id: root
   moduleName: "io.github.duketopceo.dayflow"
 
   property bool paused: false
+  property string captureState: ""
   property int blocksDone: 0
   property int framesToday: 0
   property bool available: false
+  readonly property bool stalled: available && !paused && captureState === "down"
 
   readonly property bool opened: panelLoader.item
     ? panelLoader.item.opened === true
@@ -52,11 +56,13 @@ BarWidget {
     try {
       var s = JSON.parse(raw)
       root.paused = s.paused === true
+      root.captureState = String(s.capture_state || (root.paused ? "paused" : "recording"))
       root.blocksDone = Number(s.blocks_done || 0)
       root.framesToday = Number(s.frames_today || 0)
       root.available = true
     } catch (e) {
       root.available = false
+      root.captureState = ""
     }
   }
 
@@ -130,17 +136,23 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.available && root.paused ? "ᛯ" : "󰚯"
-    opacity: root.available ? 1 : 0.45
+    text: !root.available
+      ? Glyphs.missing
+      : (root.stalled
+          ? Glyphs.stalled
+          : (root.paused ? Glyphs.paused : Glyphs.recording))
+    opacity: !root.available ? 0.45 : (root.paused ? 0.65 : 1)
     tooltipText: !root.available
-      ? "Dayflow engine not installed — click to set it up"
-      : (appLauncher.installed
-        ? (root.paused
-          ? "Dayflow paused: click to open the app, middle-click for the quick panel, right-click to resume"
-          : "Dayflow recording: click to open the app, middle-click for the quick panel, right-click to pause")
-        : (root.paused
-          ? "Dayflow paused: click for timeline, right-click to resume"
-          : "Dayflow recording: click for timeline, right-click to pause"))
+      ? "Dayflow engine not installed - click to set it up"
+      : (root.stalled
+          ? "Dayflow capture stalled (" + root.blocksDone + " blocks today) - click to inspect"
+          : (appLauncher.installed
+            ? (root.paused
+              ? "Dayflow paused · " + root.blocksDone + " blocks today · click to open app, middle-click for quick panel, right-click to resume"
+              : "Dayflow recording · " + root.blocksDone + " blocks · " + root.framesToday + " frames · click to open app, middle-click for quick panel, right-click to pause")
+            : (root.paused
+              ? "Dayflow paused · " + root.blocksDone + " blocks today · click for timeline, right-click to resume"
+              : "Dayflow recording · " + root.blocksDone + " blocks · " + root.framesToday + " frames · click for timeline, right-click to pause")))
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.LeftButton) {
         // Engine missing: the popup holds the install surface, so it stays the target.
@@ -149,15 +161,18 @@ BarWidget {
       } else if (buttonCode === Qt.MiddleButton) {
         root.toggle()
       } else if (buttonCode === Qt.RightButton) {
-        // No engine → nothing to toggle; the click-through stays left-only.
-        if (root.available) toggleProc.running = true
+        // No engine -> nothing to toggle; the click-through stays left-only.
+        if (root.available && !toggleProc.running) {
+          toggleProc.command = ["dayflow", root.paused ? "resume" : "pause"]
+          toggleProc.running = true
+        }
       }
     }
   }
 
   Process {
     id: toggleProc
-    command: ["dayflow", "toggle"]
+    command: ["dayflow", "pause"]
     onExited: Qt.callLater(root.refresh)
   }
 

@@ -91,6 +91,8 @@ Item {
       dayflow: panel
       appPrefs: prefs
       sections: shell.sections
+      showSearchTrigger: true
+      onSearchRequested: shell.openSearch()
       Component.onCompleted: {
         if (shell.indexOfKey(shell.initialSection) >= 0) selectSection(shell.initialSection)
         shell.sectionRestored = true
