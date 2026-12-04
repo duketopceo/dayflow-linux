@@ -74,12 +74,14 @@ Item {
       var startM = sm[i]
       var endM = Math.max(startM + 1, spanTime.endMin(s, startM))
       var h = Math.min(Math.max(cardMinH, (endM - startM) * pxPerMin), 24 * 60 * pxPerMin)
-      var y = Math.max((startM - viewStart) * pxPerMin, bottom + 6)
+      var y = Math.max(topPad + (startM - viewStart) * pxPerMin, bottom + 6)
       out.push({ i: i, y: y, h: h })
       bottom = y + h
     }
     layout = out
   }
+
+  readonly property int topPad: Style.space(8)
 
   onSpansChanged: relayout()
   onFilterChanged: relayout()
@@ -112,7 +114,7 @@ Item {
       property int hourMin: tl.viewStart + index * 60
       width: tl.width
       height: 1
-      y: (hourMin - tl.viewStart) * tl.pxPerMin
+      y: tl.topPad + (hourMin - tl.viewStart) * tl.pxPerMin
       visible: y >= 0 && y < tl.height && (index % 2 === 0)
 
       Rectangle {
@@ -232,10 +234,10 @@ Item {
     anchors.left: parent.left
     anchors.leftMargin: tl.gutterW - Style.space(10)
     anchors.right: parent.right
-    y: Math.min(tl.height - 1, Math.max(0, (nowMin - tl.viewStart) * tl.pxPerMin))
+    y: Math.min(tl.height - 1, Math.max(0, tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin))
     height: 2
     color: tl.pal ? tl.pal.accentFill(0.95) : "white"
-    opacity: nowMin >= tl.viewStart && (nowMin - tl.viewStart) * tl.pxPerMin <= tl.height ? 1 : 0
+    opacity: nowMin >= tl.viewStart && tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin <= tl.height ? 1 : 0
     Component.onCompleted: {
       var d = new Date()
       nowMin = d.getHours() * 60 + d.getMinutes()

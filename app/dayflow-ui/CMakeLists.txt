@@ -40,6 +40,7 @@ qt_add_qml_module(dayflow_qs
   QML_FILES qml/Quickshell/FloatingWindow.qml
 )
 target_link_libraries(dayflow_qs PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(dayflow_qs PRIVATE dayflow_commons)
 
 # ---- qs.Commons (C++ Color + QML Style) / qs.Ui shims ------------------------
 qt_add_library(dayflow_commons STATIC)
@@ -49,7 +50,7 @@ qt_add_qml_module(dayflow_commons
   URI qs.Commons
   OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qmlmods/qs/Commons
   VERSION 1.0
-  SOURCES theme.h
+  SOURCES theme.h theme.cpp
   QML_FILES qml/qs/Commons/Style.qml
 )
 
@@ -71,11 +72,17 @@ target_link_libraries(dayflow_ui_shim PRIVATE dayflow_commons)
 
 # ---- Dayflow.App: the unmodified tab QML from the repo root -------------------
 # BarWidget.qml is the Omarchy bar button; it has no place in a window host.
-file(GLOB DAYFLOW_TAB_QML CONFIGURE_DEPENDS "${DAYFLOW_REPO_ROOT}/*.qml")
+file(GLOB DAYFLOW_TAB_QML CONFIGURE_DEPENDS "${DAYFLOW_REPO_ROOT}/*.qml" "${DAYFLOW_REPO_ROOT}/*.js")
 list(REMOVE_ITEM DAYFLOW_TAB_QML "${DAYFLOW_REPO_ROOT}/BarWidget.qml")
+# Tokens.qml uses Quickshell.Io.FileView (Omarchy shell only); dayflow-ui
+# provides live theme colors via C++ ThemeColor in qs.Commons.
+list(REMOVE_ITEM DAYFLOW_TAB_QML "${DAYFLOW_REPO_ROOT}/Tokens.qml")
 foreach(f IN LISTS DAYFLOW_TAB_QML)
   get_filename_component(n "${f}" NAME)
   set_source_files_properties("${f}" PROPERTIES QT_RESOURCE_ALIAS "${n}")
+  if(n MATCHES "\\.js$")
+    set_source_files_properties("${f}" PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE)
+  endif()
 endforeach()
 qt_add_library(dayflow_app STATIC)
 qt_add_qml_module(dayflow_app

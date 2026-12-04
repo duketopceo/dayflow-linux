@@ -6,8 +6,8 @@ import QtQuick
 // 12px base size (see /usr/share/omarchy/shell/Commons/Style.qml).
 QtObject {
   id: root
-  property int cornerRadius: 0
-  property int fontBaseSize: 12
+  property int cornerRadius: 7
+  property int fontBaseSize: 13
   readonly property real fontScale: Math.max(1 / 12, fontBaseSize / 12)
 
   function spaceReal(px) {

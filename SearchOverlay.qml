@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
+import "Glyphs.js" as Glyphs
 
 // Ctrl+K search over the journal (`dayflow search <query> --json`, FTS5).
 // Enter or a click on a result jumps to that day on Today. The query is one
@@ -22,7 +23,9 @@ Rectangle {
   property int current: 0
   readonly property int resultCount: results.length
 
-  color: Qt.alpha(Commons.Color.background, 0.8)
+  color: Qt.alpha(Commons.Color.background, 0.78)
+  opacity: visible ? 1 : 0
+  Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
   function cleanQuery(q) { return q.trim().replace(/^-+/, "").trim() }
 
@@ -105,7 +108,11 @@ Rectangle {
     height: Math.min(overlay.height - Style.space(96), box.implicitHeight + Style.space(24))
     radius: Style.cornerRadius
     color: Commons.Color.background
-    border.color: overlay.panel ? overlay.panel.fgFill(0.14) : "transparent"
+    border.color: overlay.panel ? overlay.panel.fgFill(0.16) : "transparent"
+    scale: overlay.visible ? 1.0 : 0.96
+    opacity: overlay.visible ? 1.0 : 0.0
+    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     MouseArea { anchors.fill: parent }   // keep clicks inside the card
 
     Column {
@@ -117,15 +124,33 @@ Rectangle {
 
       Rectangle {
         width: parent.width
-        height: queryInput.implicitHeight + Style.space(14)
+        height: queryInput.implicitHeight + Style.space(16)
         radius: Style.cornerRadius
         color: overlay.panel ? overlay.panel.fgFill(0.05) : "transparent"
-        border.color: overlay.panel ? overlay.panel.accentFill(0.4) : "transparent"
+        border.color: overlay.panel ? overlay.panel.accentFill(0.45) : "transparent"
+
+        Text {
+          id: searchIcon
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(10)
+          anchors.verticalCenter: parent.verticalCenter
+          text: Glyphs.magnify
+          textFormat: Text.PlainText
+          color: overlay.panel ? overlay.panel.dim : "gray"
+          font.family: overlay.panel ? overlay.panel.fontFamily : ""
+          font.pixelSize: Style.font.body
+        }
 
         TextInput {
           id: queryInput
-          anchors.fill: parent
-          anchors.margins: Style.space(7)
+          anchors.left: searchIcon.right
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          anchors.leftMargin: Style.space(8)
+          anchors.rightMargin: Style.space(8)
+          anchors.topMargin: Style.space(8)
+          anchors.bottomMargin: Style.space(8)
           color: overlay.panel ? overlay.panel.foreground : "white"
           font.family: overlay.panel ? overlay.panel.fontFamily : ""
           font.pixelSize: Style.font.body
@@ -179,8 +204,13 @@ Rectangle {
           height: rowCol.implicitHeight + Style.space(10)
           radius: Style.cornerRadius
           color: index === overlay.current
-            ? (overlay.panel ? overlay.panel.accentFill(0.14) : "transparent")
-            : (rowMa.containsMouse && overlay.panel ? overlay.panel.fgFill(0.06) : "transparent")
+            ? (overlay.panel ? overlay.panel.accentFill(0.16) : "transparent")
+            : (rowMa.containsMouse && overlay.panel ? overlay.panel.fgFill(0.07) : "transparent")
+          border.color: index === overlay.current
+            ? (overlay.panel ? overlay.panel.accentFill(0.35) : "transparent")
+            : "transparent"
+          scale: rowMa.pressed ? 0.985 : 1.0
+          Behavior on scale { SpringAnimation { spring: 16; damping: 0.72; epsilon: 0.005 } }
 
           Column {
             id: rowCol
