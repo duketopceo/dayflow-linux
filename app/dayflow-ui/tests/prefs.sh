@@ -13,11 +13,17 @@ fail=0
 
 run() { # run <script> <tmp>  -> log at $2/log
   local tmp=$2
-  export DAYFLOW_DATA_DIR=$tmp/data DAYFLOW_CONFIG=$tmp/config.json DAYFLOW_ENGINE=$ENGINE
-  export XDG_CONFIG_HOME=$tmp/xdg XDG_DATA_HOME=$tmp/xdgdata XDG_RUNTIME_DIR=$tmp HOME=$tmp
-  export QT_FORCE_STDERR_LOGGING=1 QT_STYLE_OVERRIDE= QT_QPA_PLATFORM=offscreen DAYFLOW_UI_ALLOW_MULTI=1
-  mkdir -p "$DAYFLOW_DATA_DIR"
-  DAYFLOW_UI_SCRIPT=$1 DAYFLOW_UI_SCREENSHOT=$tmp/shot.png timeout 15 "$BIN" >"$tmp/log" 2>&1
+  mkdir -p "$tmp/stubbin" "$tmp/data"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$tmp/stubbin/omaseal"
+  chmod +x "$tmp/stubbin/omaseal"
+  (
+    unset OPENROUTER_API_KEY DAYFLOW_API_KEY
+    export PATH="$tmp/stubbin:$PATH"
+    export DAYFLOW_DATA_DIR=$tmp/data DAYFLOW_CONFIG=$tmp/config.json DAYFLOW_ENGINE=$ENGINE
+    export XDG_CONFIG_HOME=$tmp/xdg XDG_DATA_HOME=$tmp/xdgdata XDG_RUNTIME_DIR=$tmp HOME=$tmp
+    export QT_FORCE_STDERR_LOGGING=1 QT_STYLE_OVERRIDE= QT_QPA_PLATFORM=offscreen DAYFLOW_UI_ALLOW_MULTI=1
+    DAYFLOW_UI_SCRIPT=$1 DAYFLOW_UI_SCREENSHOT=$tmp/shot.png timeout 15 "$BIN" >"$tmp/log" 2>&1
+  )
 }
 last_state() { grep -o 'SHELL-STATE.*' "$1/log" | tail -1; }
 
