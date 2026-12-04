@@ -116,7 +116,27 @@ if(DAYFLOW_BUILD_ENGINE AND GO_EXECUTABLE)
   add_dependencies(dayflow-ui dayflow-engine)
 endif()
 
+# ---- install: binaries, desktop entry, icon, autostart template ----------------
+# Default prefix is the install-app.sh one; packages pass their own. Desktop
+# entries are generated at install time so --prefix overrides produce matching
+# absolute Exec paths (while preserving DESTDIR staging).
+include(GNUInstallDirs)
+configure_file(cmake/install-desktop.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/install-desktop.cmake @ONLY)
+install(TARGETS dayflow-ui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# The engine beside dayflow-ui (KTD5). Skipped when Go was not found at build time.
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/dayflow DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL)
+install(FILES dist/dayflow.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+# Generates and installs dayflow.desktop and share/dayflow/autostart/dayflow.desktop.
+install(SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/install-desktop.cmake)
+
 # ---- tests --------------------------------------------------------------------
 enable_testing()
 add_test(NAME offscreen-smoke
   COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:dayflow-ui>)
+# Every rail section loads with seeded data and no QML errors (needs the engine).
+if(DAYFLOW_BUILD_ENGINE AND GO_EXECUTABLE)
+  add_test(NAME sections
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/sections.sh $<TARGET_FILE:dayflow-ui>)
+endif()
+add_test(NAME install-layout
+  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/install-layout.sh ${CMAKE_BINARY_DIR})

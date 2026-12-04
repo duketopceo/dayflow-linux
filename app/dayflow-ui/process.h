@@ -112,6 +112,7 @@ signals:
   void outParserChanged();
   void errParserChanged();
   void started();
+  void failedToStart();
   void exited(int exitCode, int exitStatus);
 
 private:
