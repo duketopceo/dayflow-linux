@@ -234,10 +234,10 @@ Item {
     anchors.left: parent.left
     anchors.leftMargin: tl.gutterW - Style.space(10)
     anchors.right: parent.right
-    y: Math.min(tl.height - 1, Math.max(0, (nowMin - tl.viewStart) * tl.pxPerMin))
+    y: Math.min(tl.height - 1, Math.max(0, tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin))
     height: 2
     color: tl.pal ? tl.pal.accentFill(0.95) : "white"
-    opacity: nowMin >= tl.viewStart && (nowMin - tl.viewStart) * tl.pxPerMin <= tl.height ? 1 : 0
+    opacity: nowMin >= tl.viewStart && tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin <= tl.height ? 1 : 0
     Component.onCompleted: {
       var d = new Date()
       nowMin = d.getHours() * 60 + d.getMinutes()

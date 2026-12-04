@@ -73,7 +73,13 @@ void ThemeColor::rearmWatchers() {
   if (!m_watcher.directories().isEmpty()) m_watcher.removePaths(m_watcher.directories());
 
   const QString colorsPath = themeColorsPath();
-  if (QFileInfo::exists(colorsPath)) m_watcher.addPath(colorsPath);
+  if (QFileInfo::exists(colorsPath)) {
+    m_watcher.addPath(colorsPath);
+  }
+  const QString colorsParent = QFileInfo(colorsPath).absolutePath();
+  if (!colorsParent.isEmpty() && QFileInfo::exists(colorsParent)) {
+    m_watcher.addPath(colorsParent);
+  }
 
   const QString stateDir = themeStateDir();
   if (QFileInfo::exists(stateDir)) m_watcher.addPath(stateDir);
