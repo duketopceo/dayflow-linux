@@ -28,6 +28,9 @@ Item {
   readonly property string section: body.section
   // Section to open first (restored from the previous run or a dev hook).
   property string initialSection: "today"
+  // True once initialSection has been applied, so startup defaults never
+  // overwrite the persisted section before restoration runs.
+  property bool sectionRestored: false
 
   // Raised when something asks for the main surface (the popup's
   // "Full view" action, a tray click): the host window shows itself.
@@ -79,6 +82,7 @@ Item {
       sections: shell.sections
       Component.onCompleted: {
         if (shell.indexOfKey(shell.initialSection) >= 0) selectSection(shell.initialSection)
+        shell.sectionRestored = true
       }
     }
 

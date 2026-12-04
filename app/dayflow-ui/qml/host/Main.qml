@@ -37,7 +37,7 @@ Window {
     anchors.fill: parent
     // initialTab is the dev hook (DAYFLOW_UI_TAB); it wins over the restored section.
     initialSection: initialTab !== "" ? (initialTab === "chat" ? "ask" : initialTab) : persist.section
-    onSectionChanged: persist.section = section
+    onSectionChanged: if (shell.sectionRestored) persist.section = section
     onRaiseRequested: win.showAndRaise()
   }
 

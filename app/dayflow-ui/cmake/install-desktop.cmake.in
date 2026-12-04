@@ -1,0 +1,38 @@
+set(_prefix "${CMAKE_INSTALL_PREFIX}")
+set(_bindir "@CMAKE_INSTALL_BINDIR@")
+set(_datadir "@CMAKE_INSTALL_DATADIR@")
+
+if(IS_ABSOLUTE "${_bindir}")
+  set(_full_bindir "${_bindir}")
+else()
+  set(_full_bindir "${_prefix}/${_bindir}")
+endif()
+
+if(IS_ABSOLUTE "${_datadir}")
+  set(_full_datadir "${_datadir}")
+else()
+  set(_full_datadir "${_prefix}/${_datadir}")
+endif()
+
+function(_dayflow_desktop_quote out_var val)
+  if(val MATCHES "[ \t\"'\\`$]")
+    string(REPLACE "\\" "\\\\" val "${val}")
+    string(REPLACE "\"" "\\\"" val "${val}")
+    string(REPLACE "`" "\\`" val "${val}")
+    string(REPLACE "$" "\\$" val "${val}")
+    set(${out_var} "\"${val}\"" PARENT_SCOPE)
+  else()
+    set(${out_var} "${val}" PARENT_SCOPE)
+  endif()
+endfunction()
+
+_dayflow_desktop_quote(DAYFLOW_UI_EXEC "${_full_bindir}/dayflow-ui")
+_dayflow_desktop_quote(DAYFLOW_ENGINE_EXEC "${_full_bindir}/dayflow")
+
+set(_stage "@CMAKE_CURRENT_BINARY_DIR@/_install_desktop")
+file(MAKE_DIRECTORY "${_stage}")
+configure_file("@CMAKE_CURRENT_SOURCE_DIR@/dist/dayflow.desktop.in" "${_stage}/dayflow.desktop" @ONLY)
+configure_file("@CMAKE_CURRENT_SOURCE_DIR@/dist/dayflow-autostart.desktop.in" "${_stage}/dayflow-autostart.desktop" @ONLY)
+
+file(INSTALL DESTINATION "${_full_datadir}/applications" TYPE FILE FILES "${_stage}/dayflow.desktop")
+file(INSTALL DESTINATION "${_full_datadir}/dayflow/autostart" TYPE FILE RENAME "dayflow.desktop" FILES "${_stage}/dayflow-autostart.desktop")

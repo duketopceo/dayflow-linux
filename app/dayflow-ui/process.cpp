@@ -123,7 +123,10 @@ void Process::start() {
   });
   connect(m_proc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
     // FailedToStart: not running, and neither exited nor streamFinished.
-    if (e == QProcess::FailedToStart) setRunningInternal(false);
+    if (e == QProcess::FailedToStart) {
+      setRunningInternal(false);
+      emit failedToStart();
+    }
   });
   connect(m_proc, &QProcess::finished, this, &Process::onFinished);
 

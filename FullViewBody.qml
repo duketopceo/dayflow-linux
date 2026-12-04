@@ -43,23 +43,55 @@ Item {
     if (key === "agents" && root.agentBriefing === null && !root.agentsLoading)
       root.agentsLoad(false)
     // Lazy like the other sections: only WeekPane's tomorrow strip
-    // consumes the forecast.
-    if (key === "week" && root.forecast === null)
-      forecastProc.running = true
+    // consumes the forecast. Expire cached forecast when the local date changes.
+    if (key === "week")
+      root.ensureForecastFresh()
   }
 
   // ---- forecast ----
   property var forecast: null
+  property string forecastDate: ""
+
+  function localDateKey() {
+    var d = new Date()
+    var y = d.getFullYear()
+    var m = ("0" + (d.getMonth() + 1)).slice(-2)
+    var day = ("0" + d.getDate()).slice(-2)
+    return y + "-" + m + "-" + day
+  }
+
+  function ensureForecastFresh() {
+    var today = root.localDateKey()
+    if (root.forecast !== null && root.forecastDate === today) return
+    if (forecastProc.running) return
+    forecastProc.requestedDate = today
+    forecastProc.running = true
+  }
 
   Process {
     id: forecastProc
+    property string requestedDate: ""
     command: ["dayflow", "forecast", "--json"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        try { root.forecast = JSON.parse(text) } catch (e) { root.forecast = null }
+        try {
+          root.forecast = JSON.parse(text)
+          root.forecastDate = forecastProc.requestedDate
+        } catch (e) {
+          root.forecast = null
+          root.forecastDate = ""
+        }
       }
     }
+  }
+
+  // Refresh the cached "Tomorrow" forecast across midnight while Week stays open.
+  Timer {
+    interval: 60000
+    repeat: true
+    running: root.section === "week"
+    onTriggered: root.ensureForecastFresh()
   }
 
   // ---- agents pane state ----
@@ -203,25 +235,36 @@ Item {
     // FailedToStart emits neither exited nor streamFinished - clear the
     // flag and drain the queue so the bar never sticks.
     onRunningChanged: {
-      if (!agentsProc.running) {
-        if (agentsProc.runId !== root.agentsRun) {
-          Qt.callLater(root.agentsDrainPending)
-          return
-        }
-        root.agentsLoading = false
-        if (root.agentsPending !== "refresh") root.agentsRefreshing = false
-        // If neither exited nor streamFinished ran (FailedToStart - e.g.
-        // dayflow missing from PATH), no callback sets an error: check
-        // after they settle so the pane reports failure, not blank.
-        Qt.callLater(function() {
-          if (agentsProc.runId === root.agentsRun && !agentsProc.running
-              && root.agentBriefing === null && root.agentsError === ""
-              && root.agentsPending === "")
-            root.agentsError = "agent briefing failed"
-        })
-        Qt.callLater(root.agentsDrainPending)
-      }
+      if (!agentsProc.running) root.agentsSettleStopped()
     }
+  }
+
+  function agentsSettleStopped() {
+    if (agentsProc.runId !== root.agentsRun) {
+      Qt.callLater(root.agentsDrainPending)
+      return
+    }
+    root.agentsLoading = false
+    if (root.agentsPending !== "refresh") root.agentsRefreshing = false
+    // If neither exited nor streamFinished ran (FailedToStart - e.g.
+    // dayflow missing from PATH), no callback sets an error: check
+    // after they settle so the pane reports failure, not blank.
+    Qt.callLater(function() {
+      if (agentsProc.runId === root.agentsRun && !agentsProc.running
+          && root.agentBriefing === null && root.agentsError === ""
+          && root.agentsPending === "")
+        root.agentsError = "agent briefing failed"
+    })
+    Qt.callLater(root.agentsDrainPending)
+  }
+
+  // In the standalone Qt6 host, Process emits failedToStart when QProcess fails
+  // before entering Running (where runningChanged does not fire). Ignore unknown
+  // signal when hosted under Quickshell.Io.Process.
+  Connections {
+    target: agentsProc
+    ignoreUnknownSignals: true
+    function onFailedToStart() { root.agentsSettleStopped() }
   }
 
   // Watchdog: the engine bounds recap generation internally (~45s), but a
@@ -288,6 +331,7 @@ Item {
   property string tlError: ""
 
   property bool tlPending: false
+  property int tlRun: 0
   property string agentsPending: ""
   property bool agentsTimedOut: false
   property int agentsRun: 0
@@ -295,7 +339,7 @@ Item {
   function tlLoad() {
     if (!root.dayflow) return
     root.dayflow.uilog("timelapse load " + root.dayflow.viewDateStr())
-    framesProc.command = ["dayflow", "frames", root.dayflow.viewDateStr(), "--json"]
+    root.tlRun = root.tlRun + 1
     root.tlLoading = true
     root.tlPlaying = false
     // command changes on a running Process only affect the next start -
@@ -303,6 +347,8 @@ Item {
     if (framesProc.running) {
       root.tlPending = true
     } else {
+      framesProc.runId = root.tlRun
+      framesProc.command = ["dayflow", "frames", root.dayflow.viewDateStr(), "--json"]
       framesProc.running = true
     }
   }
@@ -314,10 +360,12 @@ Item {
 
   Process {
     id: framesProc
+    property int runId: 0
     command: ["dayflow", "frames", "--json"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        if (framesProc.runId !== root.tlRun) return
         root.tlLoading = false
         try {
           var d = JSON.parse(text)
@@ -332,10 +380,12 @@ Item {
       }
     }
     onExited: function(exitCode) {
-      root.tlLoading = false
-      if (exitCode !== 0) {
-        root.tlFrames = []
-        root.tlError = "frames listing failed"
+      if (framesProc.runId === root.tlRun) {
+        root.tlLoading = false
+        if (exitCode !== 0) {
+          root.tlFrames = []
+          root.tlError = "frames listing failed"
+        }
       }
       if (root.tlPending) {
         root.tlPending = false
@@ -344,7 +394,7 @@ Item {
     }
     onRunningChanged: {
       if (!framesProc.running) {
-        root.tlLoading = false
+        if (framesProc.runId === root.tlRun) root.tlLoading = false
         if (root.tlPending) {
           root.tlPending = false
           root.tlLoad()
@@ -577,6 +627,7 @@ Item {
   Connections {
     target: root.dayflow
     function onDayOffsetChanged() {
+      root.tlRun = root.tlRun + 1
       root.tlFrames = []
       root.tlIndex = 0
       root.tlPlaying = false

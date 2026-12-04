@@ -37,6 +37,7 @@ while (( $# > 0 )); do
 done
 
 case "$PREFIX" in /*) ;; *) fail "--prefix must be an absolute path" ;; esac
+case "$PREFIX" in *$'\n'*|*$'\r'*) fail "--prefix must not contain newlines" ;; esac
 command -v cmake >/dev/null || fail "cmake not found"
 GEN=()
 command -v ninja >/dev/null && GEN=(-G Ninja)

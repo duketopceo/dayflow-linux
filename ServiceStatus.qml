@@ -120,7 +120,7 @@ Item {
 
   function togglePause() {
     if (actionProc.running) return
-    actionProc.command = ["dayflow", "toggle"]
+    actionProc.command = ["dayflow", root.paused ? "resume" : "pause"]
     actionProc.running = true
   }
 

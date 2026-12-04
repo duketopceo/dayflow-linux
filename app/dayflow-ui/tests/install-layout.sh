@@ -18,7 +18,12 @@ chk share/dayflow/autostart/dayflow.desktop
 
 desk=$PFX/share/applications/dayflow.desktop
 exec_line=$(grep '^Exec=' "$desk" | head -1 | cut -d= -f2-)
-case "$exec_line" in /*) echo "ok   Exec is absolute" ;; *) echo "FAIL: Exec not absolute: $exec_line"; fail=1 ;; esac
+if [ "$exec_line" = "$PFX/bin/dayflow-ui" ]; then
+  echo "ok   Exec matches install prefix"
+else
+  echo "FAIL: Exec mismatch: got '$exec_line', want '$PFX/bin/dayflow-ui'"
+  fail=1
+fi
 if grep -q '@' "$desk" "$PFX/share/dayflow/autostart/dayflow.desktop"; then echo "FAIL: unsubstituted @VAR@"; fail=1; fi
 grep -q -- '--background' "$PFX/share/dayflow/autostart/dayflow.desktop" || { echo "FAIL: autostart lacks --background"; fail=1; }
 if command -v desktop-file-validate >/dev/null; then

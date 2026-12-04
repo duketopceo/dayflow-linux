@@ -13,7 +13,9 @@ fail=0
 for sec in $SECTIONS; do
   TMP=$(mktemp -d)
   export DAYFLOW_DATA_DIR=$TMP/data DAYFLOW_CONFIG=$TMP/config.json DAYFLOW_ENGINE=$ENGINE
-  export XDG_CONFIG_HOME=$TMP/xdg XDG_DATA_HOME=$TMP/xdgdata XDG_RUNTIME_DIR=$TMP
+  unset DAYFLOW_CLAUDE_DIR DAYFLOW_CODEX_DIR DAYFLOW_CURSOR_DB DAYFLOW_CURSOR_WORKSPACES DAYFLOW_DEVIN_DIR DAYFLOW_OPENCODE_DB
+  mkdir -p "$TMP/home"
+  export HOME=$TMP/home XDG_CONFIG_HOME=$TMP/xdg XDG_DATA_HOME=$TMP/xdgdata XDG_RUNTIME_DIR=$TMP
   export QT_FORCE_STDERR_LOGGING=1 QT_STYLE_OVERRIDE= QT_QPA_PLATFORM=offscreen DAYFLOW_UI_ALLOW_MULTI=1
   mkdir -p "$DAYFLOW_DATA_DIR"
   "$ENGINE" dev seed-day >/dev/null 2>&1 || { echo "FAIL[$sec]: seed-day failed"; fail=1; rm -rf "$TMP"; continue; }
