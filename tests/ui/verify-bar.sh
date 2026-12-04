@@ -95,8 +95,8 @@ ShellRoot {
       if (t.step === 0) console.log("BAR installed=" + p.appInstalled)
       else if (t.step === 1) btn.pressed(Qt.LeftButton)
       else if (t.step === 2) console.log("BAR after-left toggles=" + p.toggles)
-      else if (t.step === 3) btn.pressed(Qt.MiddleButton)
-      else if (t.step === 4) console.log("BAR after-middle toggles=" + p.toggles)
+      else if (t.step === 3) btn.pressed(Qt.RightButton)
+      else if (t.step === 4) console.log("BAR after-right toggles=" + p.toggles)
       else if (t.step === 5) p.fullViewOpen = true
       else if (t.step === 6) console.log("BAR after-fullview flag=" + p.fullViewOpen + " fullViewLoaded=" + bw.testFullViewLoaded())
       else if (t.step === 7) Qt.quit()
@@ -133,9 +133,9 @@ check() { grep -q "$2" "$1" && echo "ok   $3" || { echo "FAIL: $3 (wanted: $2)";
 
 run "$TMP/bin-with" "$TMP/with.log"
 check "$TMP/with.log" "BAR installed=true" "app detected on PATH"
-check "$TMP/with.log" "BAR after-left toggles=0" "left click does not toggle the popup when the app is installed"
-[ -e "$TMP/app-ran" ] && echo "ok   left click launched the app" || { echo "FAIL: left click did not launch the app"; fail=1; }
-check "$TMP/with.log" "BAR after-middle toggles=1" "middle click opens the popup"
+check "$TMP/with.log" "BAR after-left toggles=1" "left click toggles the quick panel"
+check "$TMP/with.log" "BAR after-right toggles=1" "right click does not toggle the popup when the app is installed"
+[ -e "$TMP/app-ran" ] && echo "ok   right click launched the app" || { echo "FAIL: right click did not launch the app"; fail=1; }
 check "$TMP/with.log" "flag=false fullViewLoaded=false" "Full view launches the app, clears the flag, loads no window"
 
 rm -f "$TMP/app-ran"

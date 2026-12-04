@@ -148,20 +148,24 @@ BarWidget {
           ? "Dayflow capture stalled (" + root.blocksDone + " blocks today) - click to inspect"
           : (appLauncher.installed
             ? (root.paused
-              ? "Dayflow paused · " + root.blocksDone + " blocks today · click to open app, middle-click for quick panel, right-click to resume"
-              : "Dayflow recording · " + root.blocksDone + " blocks · " + root.framesToday + " frames · click to open app, middle-click for quick panel, right-click to pause")
+              ? "Dayflow paused · " + root.blocksDone + " blocks today · click for quick panel, right-click to open app"
+              : "Dayflow recording · " + root.blocksDone + " blocks · " + root.framesToday + " frames · click for quick panel, right-click to open app")
             : (root.paused
               ? "Dayflow paused · " + root.blocksDone + " blocks today · click for timeline, right-click to resume"
               : "Dayflow recording · " + root.blocksDone + " blocks · " + root.framesToday + " frames · click for timeline, right-click to pause")))
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.LeftButton) {
-        // Engine missing: the popup holds the install surface, so it stays the target.
-        if (appLauncher.installed && root.available) appLauncher.launch()
-        else root.toggle()
-      } else if (buttonCode === Qt.MiddleButton) {
+        // Touchpad-friendly: left-click always toggles the quick panel (with
+        // one-click Open app and Pause inside); right-click opens the app.
         root.toggle()
       } else if (buttonCode === Qt.RightButton) {
-        // No engine -> nothing to toggle; the click-through stays left-only.
+        if (appLauncher.installed && root.available) {
+          appLauncher.launch()
+        } else if (root.available && !toggleProc.running) {
+          toggleProc.command = ["dayflow", root.paused ? "resume" : "pause"]
+          toggleProc.running = true
+        }
+      } else if (buttonCode === Qt.MiddleButton) {
         if (root.available && !toggleProc.running) {
           toggleProc.command = ["dayflow", root.paused ? "resume" : "pause"]
           toggleProc.running = true

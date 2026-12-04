@@ -71,12 +71,17 @@ import qs.Ui
             pal: dayflow
             compact: true
             frame: "quiet"
-            text: dayflow.expanded ? "Shrink" : "Expand"
+            text: dayflow.appInstalled ? "Open app" : (dayflow.expanded ? "Shrink" : "Expand")
             onClicked: {
-              dayflow.expanded = !dayflow.expanded
-              persistExpandedProc.command = ["dayflow", "config", "set", "panel_expanded",
-                dayflow.expanded ? "true" : "false"]
-              persistExpandedProc.running = true
+              if (dayflow.appInstalled) {
+                dayflow.close()
+                dayflow.fullViewOpen = true
+              } else {
+                dayflow.expanded = !dayflow.expanded
+                persistExpandedProc.command = ["dayflow", "config", "set", "panel_expanded",
+                  dayflow.expanded ? "true" : "false"]
+                persistExpandedProc.running = true
+              }
             }
           }
 
