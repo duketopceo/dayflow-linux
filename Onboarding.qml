@@ -13,8 +13,10 @@ Flickable {
   property var dayflow: parent && parent.panel ? parent.panel : null
   property int step: 0
   property var detected: ({})
-  // "openrouter" | "local" | "custom"
+  // "openrouter" | "ollama" | "lmstudio" | "custom" | "claude" | "codex"
+  // (the last two run the user's signed-in agent CLI — no API key)
   property string mode: "openrouter"
+  readonly property bool cliMode: root.mode === "claude" || root.mode === "codex"
   property string apiKey: ""
   property string baseUrl: ""
   property string modelSlug: "google/gemma-4-31b-it"
@@ -30,7 +32,7 @@ Flickable {
   // True while any config write or its doctor check is still in flight —
   // the result actions stay hidden until the last apply settles, so a
   // queued consent patch can't be overtaken by the previous check's finish.
-  property bool busy: root.testing || applyProc.running || root.applyQueued || keySetProc.running
+  property bool busy: root.testing || applyProc.running || root.applyQueued || keySetProc.running || cliProc.running
 
   signal dismissed()
 
@@ -158,6 +160,30 @@ Flickable {
   }
 
   property bool keyInPatch: false
+
+  // `provider use-cli` adds a cli provider for the signed-in claude/codex
+  // binary and routes every task to it; the config patch follows.
+  Process {
+    id: cliProc
+    property bool didStart: false
+    onStarted: cliProc.didStart = true
+    onExited: function(exitCode) {
+      if (exitCode === 0) {
+        root.applyPatch()
+      } else {
+        root.testResult = "could not set up the " + root.mode + " CLI — run `dayflow provider use-cli " + root.mode + "` in a terminal"
+        root.testing = false
+      }
+    }
+    onRunningChanged: {
+      if (!cliProc.running && !cliProc.didStart) {
+        root.testResult = "could not run dayflow provider use-cli"
+        root.testing = false
+      }
+      if (!cliProc.running) cliProc.didStart = false
+    }
+    stderr: StdioCollector {}
+  }
   // Set by apply() when the agent-recaps consent decision is being applied;
   // applyPatch reads it so the decision survives the keySetProc and queued
   // re-apply chains.
@@ -184,6 +210,13 @@ Flickable {
       keySetProc.running = true
       return
     }
+    // The provider only needs adding once; the consent step's re-apply
+    // goes straight to the patch.
+    if (root.cliMode && !root.consentApply) {
+      cliProc.command = ["dayflow", "provider", "use-cli", root.mode]
+      cliProc.running = true
+      return
+    }
     root.applyPatch()
   }
 
@@ -196,8 +229,11 @@ Flickable {
       root.applyQueued = true
       return
     }
-    var patch = { model: root.modelSlug }
-    if (root.mode === "openrouter") {
+    var patch = root.cliMode ? {} : { model: root.modelSlug }
+    if (root.cliMode) {
+      // Provider + routing were written by `provider use-cli`; the CLI
+      // picks its own model.
+    } else if (root.mode === "openrouter") {
       patch.provider = "openrouter"
       if (root.keyInPatch) patch.openrouter_api_key = root.apiKey
       patch.api_base_url = ""
@@ -310,6 +346,9 @@ Flickable {
             if (!root.detected.ollama && !root.detected.lmstudio)
               opts.push({ id: "ollama", label: "Local endpoint (Ollama default)" })
             opts.push({ id: "custom", label: "Custom endpoint" })
+            var clis = root.detected.agent_clis || {}
+            if (clis.claude) opts.push({ id: "claude", label: "Claude Code CLI (detected)" })
+            if (clis.codex) opts.push({ id: "codex", label: "Codex CLI (detected)" })
             return opts
           }
           delegate: Rectangle {
@@ -336,6 +375,16 @@ Flickable {
         visible: root.mode === "openrouter"
         width: parent.width
         text: "Paste an OpenRouter key (sk-or-...). Get one at openrouter.ai/keys."
+        color: root.dayflow ? root.dayflow.dim : Commons.Color.muted
+        font.family: root.dayflow ? root.dayflow.fontFamily : Style.font.family
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+      }
+      Text {
+        visible: root.cliMode
+        width: parent.width
+        text: "Uses your " + (root.mode === "claude" ? "Claude Code" : "Codex") + " sign-in, no API key. Sampled frames are sent to "
+          + (root.mode === "claude" ? "Anthropic" : "OpenAI") + " under your subscription, and each 15-minute summary counts against its usage limits."
         color: root.dayflow ? root.dayflow.dim : Commons.Color.muted
         font.family: root.dayflow ? root.dayflow.fontFamily : Style.font.family
         font.pixelSize: Style.font.caption
@@ -394,7 +443,7 @@ Flickable {
           MouseArea { anchors.fill: parent
             enabled: parent.opacity === 1
             onClicked: {
-              if (root.mode !== "openrouter" && root.modelSlug.indexOf("/") >= 0)
+              if (!root.cliMode && root.mode !== "openrouter" && root.modelSlug.indexOf("/") >= 0)
                 root.modelSlug = "gemma3:4b"
               root.step = 2
             } }
@@ -418,6 +467,7 @@ Flickable {
       spacing: Style.space(8)
 
       Text {
+        visible: !root.cliMode
         width: parent.width
         text: "Pick a vision model"
         color: root.dayflow ? root.dayflow.foreground : Commons.Color.foreground
@@ -425,6 +475,7 @@ Flickable {
         font.pixelSize: Style.font.body; font.bold: true
       }
       Flow {
+        visible: !root.cliMode
         width: parent.width
         spacing: Style.space(6)
         Repeater {

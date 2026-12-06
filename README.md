@@ -15,7 +15,7 @@
 Dayflow captures a lightweight screenshot every 10 seconds, deduplicates unchanged frames, and every 15 minutes asks a vision model to write a plain-language summary. The result: a timeline you can skim, search, chat with, and export — plus standup drafts, agent-session recaps, and a next-day forecast.
 
 - **Local-first** — frames and the SQLite journal live in `~/.local/share/dayflow/`. Nothing leaves your machine except what you enable: sampled frames sent for summarization (or a fully local model — Ollama/LM Studio supported), small per-block descriptors for Jev classification, and — only if you opt in — scrubbed agent-transcript excerpts for session recaps (see the privacy model below).
-- **Cheap** — ~30 JPEG frames per block, `google/gemma-4-31b-it` by default (~$0.09/M tokens). Any OpenRouter vision model, OpenAI-compatible endpoint, MCP tool, or agent CLI (`cursor-agent`, `opencode`) works.
+- **Cheap** — ~30 JPEG frames per block, `google/gemma-4-31b-it` by default (~$0.09/M tokens). Any OpenRouter vision model, OpenAI-compatible endpoint, MCP tool, or agent CLI (`claude`, `codex`, `cursor-agent`, `opencode`) works.
 - **Light** — one static Go binary, ~25 MB RAM, sub-1% CPU. No Electron.
 - **Controllable** — pause toggle, per-app ignore list, automatic frame deletion, retention pruning, `dayflow scrub`.
 
@@ -159,6 +159,17 @@ All query commands accept `--json`.
 | `decisions_model` | `""` | model slug sent to the decisions endpoint; falls back to `classification_model` — set it when a local chat endpoint needs its own model name |
 | `decisions_api_key` | `""` | API key for a non-OpenRouter decisions endpoint; empty sends no `Authorization` header |
 | `site_name` | `dayflow-linux` | X-Title header for OpenRouter |
+
+### Claude Code or Codex subscription (no API key)
+
+If you are signed in to Claude Code or Codex, Dayflow can use that sign-in instead of an API key:
+
+```sh
+dayflow provider use-cli claude    # or: dayflow provider use-cli codex
+dayflow provider test vision
+```
+
+This adds a `cli` provider (`claude-cli` / `codex-cli`) with the binary's absolute path, routes every task to it (`allow_hot_path` included), and the onboarding wizard offers the same choice when either CLI is on PATH. `claude` reads the staged frames with its Read tool only (`--tools Read`, no MCP servers, no saved session); `codex exec` gets them as `--image` attachments in its default read-only sandbox. The CLI picks its own model — add one with e.g. `dayflow provider set claude-cli args '["--print","--output-format","text","--tools","Read","--strict-mcp-config","--no-session-persistence","--model","sonnet"]'`. Frames go to Anthropic/OpenAI under your plan and each 15-minute block counts against its usage limits. Jev classification is separate and needs an OpenRouter key (or `decisions_url`); without one it falls back to heuristics, and `jev_classification false` skips the attempts.
 
 ### Fully local
 

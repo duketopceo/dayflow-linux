@@ -123,6 +123,9 @@ Control:
                                     cli: command, args, cli_timeout_sec,
                                     env_passthrough, scratch_home,
                                     allow_hot_path)
+  provider use-cli <claude|codex>   Use your Claude Code or Codex sign-in
+                                    instead of an API key (adds a cli
+                                    provider and routes everything to it)
   provider remove <id>              Remove a provider
   provider test <id|task>           Test a provider or a routed task (vision,
                                     summary, detailed, chat, review, standup)
