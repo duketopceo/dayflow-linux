@@ -803,15 +803,17 @@ type detectResult struct {
 	OllamaModels   []string        `json:"ollama_models,omitempty"`
 	LMStudioModels []string        `json:"lmstudio_models,omitempty"`
 	Agents         map[string]bool `json:"agents"`
+	AgentCLIs      map[string]bool `json:"agent_clis"`
 	Presets        []ModelPreset   `json:"presets"`
 }
 
 func runDetect(jsonOut bool) {
 	d := detectResult{
-		Ollama:   probeEndpoint("http://localhost:11434/v1"),
-		LMStudio: probeEndpoint("http://localhost:1234/v1"),
-		Agents:   agentStoresDetected(),
-		Presets:  modelPresets(),
+		Ollama:    probeEndpoint("http://localhost:11434/v1"),
+		LMStudio:  probeEndpoint("http://localhost:1234/v1"),
+		Agents:    agentStoresDetected(),
+		AgentCLIs: detectAgentCLIs(),
+		Presets:   modelPresets(),
 	}
 	if d.Ollama {
 		d.OllamaModels = probeModels("http://localhost:11434/v1")
@@ -827,6 +829,11 @@ func runDetect(jsonOut bool) {
 	fmt.Printf("ollama:   %v\nlmstudio: %v\n", d.Ollama, d.LMStudio)
 	if d.Ollama || d.LMStudio {
 		fmt.Println("local endpoint found — a local model works without an API key")
+	}
+	for _, name := range []string{"claude", "codex"} {
+		if d.AgentCLIs[name] {
+			fmt.Printf("%s CLI found — `dayflow provider use-cli %s` works without an API key\n", name, name)
+		}
 	}
 	var stores []string
 	for name, ok := range d.Agents {
