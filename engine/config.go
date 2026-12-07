@@ -35,9 +35,9 @@ type Config struct {
 	FrameMaxDim          int        `json:"frame_max_dim"` // bound stored frames' longer edge (px); 0 = keep native size; min nonzero = minFrameMaxDim
 	KeepFrames           bool       `json:"keep_frames"`
 	RetentionDays        int        `json:"retention_days"`
-	IgnoreApps           []string   `json:"ignore_apps"`     // hyprctl window classes, case-insensitive
+	IgnoreApps           []string   `json:"ignore_apps"`     // application IDs or window classes, case-insensitive
 	CaptureCommand       string     `json:"capture_command"` // override; default auto-detect backend (grim/portal/x11)
-	Output               string     `json:"output"`          // grim -o <output>; empty = all outputs; "auto" = focused monitor per tick
+	Output               string     `json:"output"`          // empty = all outputs; "auto" = focused monitor; "active-window" = Sway window only
 	SiteName             string     `json:"site_name"`       // OpenRouter X-Title
 	MaxStorageMB         int        `json:"max_storage_mb"`  // legacy: cap on the whole data dir; 0 = off (new installs use the split caps below)
 	MaxFramesMB          int        `json:"max_frames_mb"`   // cap on frames + quarantine dirs; 0 = unlimited
@@ -645,8 +645,6 @@ func setConfigValue(key, value string) error {
 			cfg.MaxDBMB = n
 		}
 	case "output":
-		// "auto" is valid: on the grim path it resolves to the focused
-		// monitor per tick. With capture_command set it is ignored.
 		cfg.Output = strings.TrimSpace(value)
 	case "capture_command":
 		cfg.CaptureCommand = value

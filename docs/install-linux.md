@@ -12,6 +12,14 @@ anywhere `grim` (or a substitute `capture_command`) and `systemd --user` exist.
 | GNOME/KDE Wayland, X11 | set `capture_command` to a tool that writes an image to stdout (e.g. `gnome-screenshot -f /dev/stdout`, `spectacle -bno /dev/stdout`, `import -window root png:-` on X11). Whitespace-separated argv, no quoting — wrap complex commands in a script |
 | Headless / no session | daemon idles cleanly and resumes when a session appears |
 
+On Sway 1.12 or newer, use `dayflow config set output active-window` to
+record only the focused window. This requires `swaymsg` and `grim` with
+`-T` support and cannot be combined with `capture_command`. It captures
+the window directly, not a crop of the desktop. Dayflow skips a frame
+if there's no focused window or focus changes during the capture, and
+never falls back to display capture. `ignore_apps` matches Sway app IDs
+or XWayland window classes in this mode.
+
 ## Install
 
 ```sh

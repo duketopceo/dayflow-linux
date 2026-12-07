@@ -125,13 +125,16 @@ func waylandSocketPresent() bool {
 }
 
 // resolveCaptureBackend picks the frame source for this session. Order per
-// the standalone-app plan (KTD2): capture_command always wins; on Wayland
-// the compositor orders attempts — known non-wlroots desktops skip grim
+// the standalone-app plan (KTD2): after strict window mode, capture_command
+// wins. On Wayland, known non-wlroots desktops skip grim
 // (it's installable there but can't work) while wlroots-family and
 // unrecognized desktops try grim first, falling back to the portal helper
 // when grim is absent. Without WAYLAND_DISPLAY an X11 session falls to the
 // pure-Go X11 backend.
 func resolveCaptureBackend(cfg Config) (captureBackend, error) {
+	if cfg.Output == activeWindowOutput {
+		return newSwayWindowBackend(cfg)
+	}
 	if cfg.CaptureCommand != "" {
 		if argv := strings.Fields(cfg.CaptureCommand); len(argv) > 0 {
 			return &argvBackend{argv: argv}, nil

@@ -104,7 +104,8 @@ Control:
   config set <key> <val>  Update config (model, api_base_url, capture_interval_sec,
                           block_minutes, frames_per_block, jpeg_quality, keep_frames,
                           frame_max_dim, retention_days, max_storage_mb, auto_pause_locked,
-                          ignore_apps, output, capture_command, openrouter_api_key,
+                          ignore_apps, output (including active-window on Sway),
+                          capture_command, openrouter_api_key,
                           provider, filter_inappropriate, panel_expanded, capture_enabled,
                           debug)
                           Use "-" as the value to read it from stdin (keeps

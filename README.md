@@ -145,7 +145,7 @@ All query commands accept `--json`.
 | `max_db_mb` | 10240 | cap on the journal DB (blocks, events, calls); `0` = unlimited |
 | `auto_pause_locked` | true | pause capture while the session is locked |
 | `ignore_apps` | `[]` | window classes never captured (Hyprland) |
-| `output` | `""` | one monitor via `grim -o`; `"auto"` follows the focused monitor (Hyprland; falls back to composite). Ignored when `capture_command` is set |
+| `output` | `""` | one monitor via `grim -o`; `"auto"` follows the focused monitor (Hyprland; falls back to composite); `"active-window"` captures only the focused window on Sway 1.12+ and never falls back. `capture_command` overrides monitor capture but is incompatible with `"active-window"` |
 | `capture_command` | `""` | custom screenshot command writing image to stdout; whitespace-separated, no quoting support |
 | `notifications` | `{enabled:true, classes:{stall:true}}` | desktop notifications; `classes` gates `stall`/`paused`/`recovered`/`standup`/`goal` via `config patch` |
 | `pricing` | `{}` | model slug → USD/1M tok; `usage` renders `$` only for configured models. E.g. `dayflow config patch '{"pricing":{"google/gemma-4-31b-it":0.09}}'` |

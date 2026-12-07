@@ -386,17 +386,35 @@ func captureFailVisible(streak int) bool {
 // sampled hash — unchanged on early returns. attempted reports whether a
 // frame was actually grabbed — paused/ignored skips return false so the
 // caller doesn't count them as recovery from a failure streak.
-func captureOnce(db *sql.DB, cfg Config, backend captureBackend, lastHash *frameHash) (*frameHash, bool, error) {
-	if paused() {
-		return lastHash, false, nil
+var errSkipCapture = errors.New("skip capture")
+
+func grabCaptureFrame(db *sql.DB, cfg Config, backend captureBackend) ([]byte, string, error) {
+	if cfg.Output == activeWindowOutput {
+		windowBackend, ok := backend.(*swayWindowBackend)
+		if !ok || cfg.CaptureCommand != "" {
+			// A failed config reload can leave the old backend in place.
+			return nil, "", fmt.Errorf("active-window capture backend unavailable; refusing display capture")
+		}
+		return windowBackend.grabWindow(db)
 	}
 	cls := activeWindowClass()
 	if isIgnored(cfg, cls) {
 		logEvent(db, "capture_ignored", cls)
 		debugf(cfg, "capture: ignored app %s", cls)
-		return lastHash, false, nil
+		return nil, "", errSkipCapture
 	}
 	raw, err := backend.Grab(db)
+	return raw, cls, err
+}
+
+func captureOnce(db *sql.DB, cfg Config, backend captureBackend, lastHash *frameHash) (*frameHash, bool, error) {
+	if paused() {
+		return lastHash, false, nil
+	}
+	raw, cls, err := grabCaptureFrame(db, cfg, backend)
+	if err == errSkipCapture {
+		return lastHash, false, nil
+	}
 	if err != nil {
 		// Logging is the caller's job — it streak-throttles so a dead-session
 		// window doesn't flood every sink each interval.
