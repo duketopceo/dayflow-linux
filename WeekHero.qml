@@ -58,11 +58,13 @@ Column {
   }
 
   // Hover readout — slivers too thin for inline labels still get a
-  // literal "what was I doing" line here.
+  // literal "what was I doing" line here. Its line is always reserved
+  // (empty when nothing is hovered): collapsing it would shift everything
+  // below and resize the popup on every pointer move across the grid.
   Text {
+    id: readout
     width: parent.width
-    height: visible ? implicitHeight : 0
-    visible: cal.hoveredSpan !== null && cal.hoveredSpan !== undefined
+    height: Math.ceil(readoutMetrics.height)
     text: cal.hoveredSpan
       ? cal.hoveredSpan.start + "–" + cal.hoveredSpan.end +
         "  " + (cal.hoveredSpan.title || "") +
@@ -74,5 +76,7 @@ Column {
     font.family: hero.dayflow ? hero.dayflow.fontFamily : ""
     font.pixelSize: Style.font.caption
     elide: Text.ElideRight
+
+    FontMetrics { id: readoutMetrics; font: readout.font }
   }
 }
