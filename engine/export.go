@@ -112,8 +112,16 @@ type Card struct {
 	Children  []Block `json:"children"`
 }
 
+// maxCardGap is the largest hole in time a card may bridge. Blocks are
+// adjacent in sorted order even when hours apart (overnight, lunch), and a
+// card renders as one span from its first start to its last end — merging
+// across a long gap would draw hours of activity that never happened. One
+// missing block (a lock or a skipped capture) still folds.
+const maxCardGap = 15 * time.Minute
+
 // mergeCards folds adjacent blocks into one span when Jev judged continuity
-// (same_as_prev) or the title/app+category heuristic matches. A Jev "no"
+// (same_as_prev) or the title/app+category heuristic matches, and the gap
+// since the previous card's end is at most maxCardGap. A Jev "no"
 // never vetoes the heuristic — the judgment informs, it doesn't hide data.
 // The latest block's title/summary win since they describe where the span
 // ended up; children keep the raw blocks.
@@ -132,7 +140,7 @@ func mergeCards(blocks []Block) []Card {
 			kids := out[n-1].Children
 			lastDone = len(kids) > 0 && kids[len(kids)-1].Status == "done"
 		}
-		if n := len(out); n > 0 &&
+		if n := len(out); n > 0 && b.Start.Sub(out[n-1].End) <= maxCardGap &&
 			((b.SameAsPrev != nil && *b.SameAsPrev && lastDone) ||
 				b.Title == out[n-1].Title ||
 				(b.App != "" && out[n-1].App == b.App && b.Category == out[n-1].Category)) {

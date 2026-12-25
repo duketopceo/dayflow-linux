@@ -305,3 +305,26 @@ func TestMergeCardsNullAppSplits(t *testing.T) {
 		t.Fatalf("null-app blocks merged — cards=%d, want 2: %s", len(cards), b)
 	}
 }
+
+// TestMergeCardsSplitsAcrossGap is the overnight regression: two matching
+// blocks hours apart are adjacent once sorted, and folding them drew one
+// card across the whole gap (2:15 AM–9:15 AM for 45 minutes of work).
+func TestMergeCardsSplitsAcrossGap(t *testing.T) {
+	blk := func(start time.Time) Block {
+		end := start.Add(15 * time.Minute)
+		return Block{Start: start, End: end, StartTs: start.Unix(), EndTs: end.Unix(),
+			Title: "Shipping", Category: "coding", App: "herdr", Status: "done"}
+	}
+	base := time.Date(2026, 12, 8, 2, 15, 0, 0, time.Local)
+	cards := mergeCards([]Block{
+		blk(base),
+		blk(base.Add(30 * time.Minute)), // one missing block: still folds
+		blk(base.Add(6*time.Hour + 30*time.Minute)), // after a 6 h hole: new card
+	})
+	if len(cards) != 2 {
+		t.Fatalf("cards=%d, want 2", len(cards))
+	}
+	if cards[0].Blocks != 2 || cards[1].Blocks != 1 {
+		t.Fatalf("card block counts = %d/%d, want 2/1", cards[0].Blocks, cards[1].Blocks)
+	}
+}

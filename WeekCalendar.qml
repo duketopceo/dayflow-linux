@@ -1,5 +1,7 @@
 import QtQuick
 import qs.Commons
+// Qualified: a bare `Color` resolves to QtQuick's, not the shell palette.
+import qs.Commons as Commons
 
 // 7-day calendar grid — the week as a real calendar, not a text list.
 // Columns Mon..Sun share one fixed 00:00-24:00 vertical axis so every
@@ -29,7 +31,16 @@ Item {
   // with DayTimeline so both surfaces interpret spans identically.
   SpanTime { id: spanTime }
 
-  readonly property int gutterW: Style.space(26)
+  // Wide enough for the widest label ("00:00") at the live font size; a
+  // fixed width let two-digit hours run under the first day column.
+  readonly property int gutterW: Math.max(Style.space(26),
+    Math.ceil(gutterMetrics.advanceWidth) + Style.space(4))
+  TextMetrics {
+    id: gutterMetrics
+    font.family: cal.pal ? cal.pal.fontFamily : ""
+    font.pixelSize: Style.font.caption
+    text: "00:00"
+  }
   // Pixels per hour on the shared axis; today's column width factor.
   // The expanded whole-week layout raises hourH and equalizes columns.
   property real hourH: Style.space(20)
@@ -37,18 +48,71 @@ Item {
   // How many day columns are visible at once; the rest scroll
   // horizontally. 7 = the whole week (no scroll).
   property int visibleDays: 7
-  // Density tier from the hour scale — drives how much a block renders:
-  // "low" icon+1-line, "high" wrapped title+time, "full" +app+seams.
-  readonly property string density: hourH >= 40 ? "full" : (hourH >= 24 ? "high" : "low")
+  // The grid body is always at least minHours * hourH tall. When the
+  // recorded span is shorter (a fresh install, an early morning) the axis
+  // zooms in to fill that height instead of padding it with empty hours,
+  // otherwise a 15-minute block is a few-pixel sliver.
+  property real minHours: 8
+  readonly property real axisMin: Math.max(60, viewEnd - viewStart)
+  readonly property real effHourH: Math.max(hourH, minHours * hourH * 60 / axisMin)
+  // Density tier from the effective hour scale: drives how much a block
+  // renders: "low" icon+1-line, "high" wrapped title+time, "full"
+  // +app+seams.
+  readonly property string density: effHourH >= 40 ? "full" : (effHourH >= 24 ? "high" : "low")
   implicitWidth: 100
   // Axis spans the recorded week: first activity floored to the 2h
-  // gridline through the last activity ceiled to it (8h floor) — no
-  // dead night hours at either end.
-  implicitHeight: headH + (viewEnd - viewStart) * pxPerMin
+  // gridline through the last activity ceiled to it, no dead night hours
+  // at either end.
+  implicitHeight: yAt(viewEnd)
   clip: true
 
   readonly property int headH: Style.space(18)
-  readonly property real pxPerMin: hourH / 60
+  readonly property real pxPerMin: effHourH / 60
+
+  // The axis is linear at pxPerMin except where a block would be too
+  // short to read: the 15-minute slots it covers grow until it fits one
+  // title line. The stretch is shared by every column (a short block on
+  // Monday also stretches that slot on Tuesday), so hours still line up
+  // across the week and the gutter labels stay true; long days no longer
+  // turn into stacks of few-pixel slivers.
+  readonly property int slotMin: 15
+  readonly property real rowH: Math.ceil((density === "low" ? Style.font.caption : Style.font.body) * 1.25)
+    + Style.space(3)
+  readonly property var axisSlots: {
+    var n = Math.max(1, Math.ceil((viewEnd - viewStart) / slotMin))
+    var base = slotMin * pxPerMin
+    var h = []
+    for (var k = 0; k < n; k++) h.push(base)
+    for (var d = 0; d < 7; d++) {
+      var ss = cal.perDay[d]
+      for (var i = 0; i < ss.length; i++) {
+        // Same clamping as the block delegate's startM/endM.
+        var sm = Math.max(viewStart, spanTime.toMin(ss[i], "start"))
+        var em = Math.max(sm + 1, Math.min(viewEnd, spanTime.endMin(ss[i], sm)))
+        if ((em - sm) * pxPerMin >= rowH) continue
+        // Px per slot so the covered minutes add up to rowH; a sub-slot
+        // span stops at one full row for its slot rather than blowing
+        // the slot up to fit a one-minute sliver.
+        var need = Math.min(rowH, rowH * slotMin / (em - sm))
+        var k0 = Math.floor((sm - viewStart) / slotMin)
+        var k1 = Math.min(n - 1, Math.max(k0, Math.ceil((em - viewStart) / slotMin) - 1))
+        for (var j = k0; j <= k1; j++) if (h[j] < need) h[j] = need
+      }
+    }
+    var cum = [0]
+    for (var c = 0; c < n; c++) cum.push(cum[c] + h[c])
+    return { h: h, cum: cum }
+  }
+  // Minute-of-day -> y in the calendar (header included).
+  function yAt(m) {
+    var a = cal.axisSlots
+    var x = (m - viewStart) / slotMin
+    if (x <= 0) return headH + x * slotMin * pxPerMin
+    var k = Math.floor(x)
+    if (k >= a.h.length)
+      return headH + a.cum[a.h.length] + (x - a.h.length) * slotMin * pxPerMin
+    return headH + a.cum[k] + (x - k) * a.h[k]
+  }
   // Materialize each day's span list once per invalidation — viewStart,
   // viewEnd, and the seven columns each scanned all weekCards otherwise
   // (3× full materialization per change, per instance).
@@ -80,9 +144,9 @@ Item {
       }
     }
     var e = m <= 0 ? 1440 : Math.min(1440, Math.ceil(m / 120) * 120)
-    // The 8h floor stays inside the day — an evening-only week must not
-    // push the axis past 24:00 (gutter would print "26:00").
-    return Math.max(Math.min(1440, viewStart + 480), e)
+    // At least one 2h gridline step, kept inside the day: an evening-only
+    // week must not push the axis past 24:00 (gutter would print "26:00").
+    return Math.max(Math.min(1440, viewStart + 120), e)
   }
 
   // Content width of the scrollable column band: full week when
@@ -111,14 +175,16 @@ Item {
   onVisibleDaysChanged: scrollToDay(selectedIndex >= 0 ? selectedIndex : todayIndex)
   Component.onCompleted: scrollToDay(selectedIndex >= 0 ? selectedIndex : todayIndex)
 
-  // Gridlines + gutter labels every 2 hours across the recorded span.
+  // Gridlines + gutter labels across the recorded span: every 2 hours,
+  // hourly once the axis is zoomed in far enough to fit the labels.
+  readonly property int gridStep: effHourH >= Style.space(32) ? 60 : 120
   Repeater {
-    model: Math.max(1, Math.floor((cal.viewEnd - cal.viewStart) / 120) + 1)
+    model: Math.max(1, Math.floor((cal.viewEnd - cal.viewStart) / cal.gridStep) + 1)
     delegate: Item {
-      property int hourMin: cal.viewStart + index * 120
+      property int hourMin: cal.viewStart + index * cal.gridStep
       width: cal.width
       height: 1
-      y: cal.headH + (hourMin - cal.viewStart) * cal.pxPerMin
+      y: cal.yAt(hourMin)
 
       Rectangle {
         anchors.left: parent.left
@@ -220,7 +286,7 @@ Item {
             property int startM: Math.max(cal.viewStart, spanTime.toMin(modelData, "start"))
             property int endM: Math.max(startM + 1, Math.min(cal.viewEnd, spanTime.endMin(modelData, startM)))
             property real restH: Math.max(4,
-              Math.min((endM - startM) * cal.pxPerMin, cal.height - y))
+              Math.min(cal.yAt(endM) - cal.yAt(startM), cal.height - y))
             // Second-most-common child app — the reference's primary/secondary
             // icon pair, applied to app icons. "" when the card is single-app.
             property string secondApp: {
@@ -247,16 +313,25 @@ Item {
             readonly property real titlePx: cal.density === "low"
               ? Style.font.caption : Style.font.body
             x: 2
-            y: cal.headH + (startM - cal.viewStart) * cal.pxPerMin
+            y: cal.yAt(startM)
             width: dayCol.width - 4
             height: expanded ? Math.min(naturalH, cal.height - y - 2) : restH
             z: expanded ? 10 : 0
             radius: Style.space(3)
-            color: cal.pal ? cal.pal.payloadFill(modelData.color, modelData.category,
-                blkMa.containsMouse ? 0.50 : 0.34) : Qt.rgba(1, 1, 1, 0.2)
-            border.color: cal.pal ? cal.pal.payloadColor(modelData.color, modelData.category) : "transparent"
-            border.width: 1
+            // The category tint is translucent; a hover-expanded card grows
+            // over its neighbours, so it gets an opaque base underneath or
+            // their titles show through its text.
+            color: expanded ? Commons.Color.background : "transparent"
             clip: true
+
+            Rectangle {
+              anchors.fill: parent
+              radius: parent.radius
+              color: cal.pal ? cal.pal.payloadFill(modelData.color, modelData.category,
+                blkMa.containsMouse ? 0.50 : 0.34) : Qt.rgba(1, 1, 1, 0.2)
+              border.color: cal.pal ? cal.pal.payloadColor(modelData.color, modelData.category) : "transparent"
+              border.width: 1
+            }
 
             Behavior on height { NumberAnimation { duration: 110 } }
 
@@ -290,7 +365,9 @@ Item {
 
                 Image {
                   id: appImg
-                  visible: status === Image.Ready
+                  // Hidden on a block too short to hold it, rather than
+                  // showing a clipped fragment.
+                  visible: status === Image.Ready && blk.height >= height + Style.space(2)
                   // Icon-only columns are the reading surface at compact
                   // density — they get the largest glyph.
                   width: visible ? Style.space(cal.density === "low" ? 12 : 10) : 0
@@ -377,7 +454,7 @@ Item {
                 required property var modelData
                 visible: index > 0
                 property int cm: spanTime.toMin(modelData, "start")
-                y: Math.max(0, (cm - blk.startM) * cal.pxPerMin)
+                y: Math.max(0, cal.yAt(cm) - blk.y)
                 x: Style.space(5)
                 width: parent.width - Style.space(6)
                 height: 1
@@ -410,7 +487,7 @@ Item {
       visible: cal.todayIndex >= 0 && nowMin >= cal.viewStart && nowMin <= cal.viewEnd
       x: cal.colX(cal.todayIndex) + 1
       width: cal.colW(cal.todayIndex) - 2
-      y: cal.headH + (nowMin - cal.viewStart) * cal.pxPerMin
+      y: cal.yAt(nowMin)
       height: 2
       color: cal.pal ? cal.pal.accentFill(0.95) : "white"
       Timer {

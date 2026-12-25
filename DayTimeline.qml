@@ -52,6 +52,7 @@ Item {
 
   function relayout() {
     var out = []
+    var anchors = []
     var bottom = -6
     var list = spans || []
     // Cascade must run oldest-first: `bottom` only clears cards that start
@@ -77,8 +78,52 @@ Item {
       var y = Math.max(topPad + (startM - viewStart) * pxPerMin, bottom + 6)
       out.push({ i: i, y: y, h: h })
       bottom = y + h
+      // Anchors for the gutter's time→y map: the axis follows the cards,
+      // so an hour label sits where that time actually lands after the
+      // min-height inflation and cascade. Kept strictly increasing in
+      // minutes (overlapping spans skip the anchor that would go back).
+      if (!anchors.length || startM > anchors[anchors.length - 1].m)
+        anchors.push({ m: startM, y: y })
+      if (endM > anchors[anchors.length - 1].m)
+        anchors.push({ m: endM, y: y + h })
     }
+    timeAnchors = anchors
     layout = out
+    // Hour labels, latest first so a compressed gap keeps the hour nearest
+    // the card after it; any label closer than labelGap to a kept one is
+    // dropped (the old fixed every-other-hour rule assumed a linear axis).
+    var ticks = []
+    if (out.length) {
+      var lastM = anchors[anchors.length - 1].m
+      var prevY = Infinity
+      for (var hm = Math.floor(lastM / 60) * 60; hm >= viewStart; hm -= 60) {
+        var ty = yAt(hm)
+        if (prevY - ty < labelGap) continue
+        ticks.push({ m: hm, y: ty })
+        prevY = ty
+      }
+    }
+    hourTicks = ticks
+  }
+
+  property var timeAnchors: []
+  property var hourTicks: []
+  readonly property int labelGap: Style.space(26)
+
+  // Minute-of-day → y on the card layout: linear between anchors, plain
+  // pxPerMin before the first card and after the last.
+  function yAt(m) {
+    var a = timeAnchors
+    if (!a.length) return topPad + (m - viewStart) * pxPerMin
+    if (m <= a[0].m) return a[0].y - (a[0].m - m) * pxPerMin
+    for (var k = 1; k < a.length; k++) {
+      if (m <= a[k].m) {
+        var p = a[k - 1], q = a[k]
+        return p.y + (q.y - p.y) * (m - p.m) / (q.m - p.m)
+      }
+    }
+    var z = a[a.length - 1]
+    return z.y + (m - z.m) * pxPerMin
   }
 
   readonly property int topPad: Style.space(8)
@@ -106,16 +151,16 @@ Item {
     color: tl.pal ? tl.pal.fgFill(0.10) : Qt.rgba(1, 1, 1, 0.10)
   }
 
-  // Hour labels + ticks in the gutter — only at the hours the mapped
-  // range crosses, spaced so they don't collide.
+  // Hour labels + ticks in the gutter, placed through yAt() so they line
+  // up with the cards rather than with a linear clock.
   Repeater {
-    model: layout.length ? Math.ceil((layout[layout.length - 1].y + layout[layout.length - 1].h) / tl.pxPerMin / 60) + 1 : 0
+    model: tl.hourTicks
     delegate: Item {
-      property int hourMin: tl.viewStart + index * 60
+      required property var modelData
       width: tl.width
       height: 1
-      y: tl.topPad + (hourMin - tl.viewStart) * tl.pxPerMin
-      visible: y >= 0 && y < tl.height && (index % 2 === 0)
+      y: modelData.y
+      visible: y >= 0 && y < tl.height
 
       Rectangle {
         anchors.left: parent.left
@@ -130,7 +175,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: -0.5
         horizontalAlignment: Text.AlignRight
-        text: tl.hhmm(hourMin)
+        text: tl.hhmm(modelData.m)
         textFormat: Text.PlainText
         color: tl.pal ? tl.pal.dim : "gray"
         font.family: tl.pal ? tl.pal.fontFamily : ""
@@ -234,10 +279,12 @@ Item {
     anchors.left: parent.left
     anchors.leftMargin: tl.gutterW - Style.space(10)
     anchors.right: parent.right
-    y: Math.min(tl.height - 1, Math.max(0, tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin))
+    // timeAnchors in the expression so the line re-maps on relayout.
+    readonly property real mappedY: tl.timeAnchors, tl.yAt(nowMin)
+    y: Math.min(tl.height - 1, Math.max(0, mappedY))
     height: 2
     color: tl.pal ? tl.pal.accentFill(0.95) : "white"
-    opacity: nowMin >= tl.viewStart && tl.topPad + (nowMin - tl.viewStart) * tl.pxPerMin <= tl.height ? 1 : 0
+    opacity: nowMin >= tl.viewStart && mappedY <= tl.height ? 1 : 0
     Component.onCompleted: {
       var d = new Date()
       nowMin = d.getHours() * 60 + d.getMinutes()
