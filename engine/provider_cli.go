@@ -14,14 +14,14 @@ import (
 )
 
 // A `cli` provider execve's a subscription-auth'd agent CLI (cursor-agent,
-// opencode) instead of calling an HTTP endpoint. The exec boundary is
-// hardened (see PRIVACY.md): argv-only invocation with no shell; untrusted
-// prompt text rides on stdin — or strictly after a `--` terminator via the
-// {prompt} placeholder — never where it could parse as a flag; a deny-list
-// of permission-escalation flags is enforced on the final computed argv; the
-// child environment is a minimal allowlist so the daemon's env (provider API
-// keys included) is not inherited; cwd is a per-invocation scratch dir under
-// the system temp; and a context timeout bounds every call.
+// opencode, claude, codex) instead of calling an HTTP endpoint. The exec
+// boundary is hardened (see PRIVACY.md): argv-only invocation with no shell;
+// untrusted prompt text rides on stdin — or strictly after a `--` terminator
+// via the {prompt} placeholder — never where it could parse as a flag; a
+// deny-list of permission-escalation flags is enforced on the final computed
+// argv; the child environment is a minimal allowlist so the daemon's env
+// (provider API keys included) is not inherited; cwd is a per-invocation
+// scratch dir under the system temp; and a context timeout bounds every call.
 //
 // Residual: flag denial constrains dayflow's argv, not the CLI's own tool
 // permission profile — the subprocess can still act within whatever its own
@@ -99,17 +99,95 @@ var cliEnvDeny = map[string]bool{
 }
 
 // cliPresetArgs returns a sensible args template for a known CLI, applied
-// only when the user sets `command` and has not configured `args`. Both
-// presets take the prompt on stdin: cursor-agent's --print mode reads piped
-// stdin, and `opencode run` appends piped stdin to the prompt.
+// only when the user sets `command` and has not configured `args`. Every
+// preset takes the prompt on stdin: cursor-agent's and claude's --print mode
+// read piped stdin, `opencode run` appends piped stdin to the prompt, and
+// `codex exec` reads stdin when no prompt arg is given.
+//
+// claude: only the Read tool is offered (it reads the staged frames named in
+// the prompt; Read is confined to the scratch cwd), MCP servers from the
+// user's config are not started, and the session is not saved.
+// codex: frames are attached as images; exec's default sandbox is
+// read-only, and --skip-git-repo-check is needed because the scratch cwd is
+// not a git repo. -i is on the deny-list, so the long --image form is used.
 func cliPresetArgs(command string) []string {
 	switch filepath.Base(command) {
 	case "cursor-agent":
 		return []string{"--print", "--output-format", "text"}
 	case "opencode":
 		return []string{"run"}
+	case "claude":
+		return []string{"--print", "--output-format", "text", "--tools", "Read",
+			"--strict-mcp-config", "--no-session-persistence"}
+	case "codex":
+		return []string{"exec", "--skip-git-repo-check", "--ephemeral",
+			"--color", "never", "--image={file}"}
 	}
 	return nil
+}
+
+// agentCLIPresets maps the subscription agent CLIs `dayflow provider use-cli`
+// can wire up in one step to the provider id it creates.
+var agentCLIPresets = map[string]string{
+	"claude": "claude-cli",
+	"codex":  "codex-cli",
+}
+
+var agentCLINames = map[string]string{
+	"claude": "Claude Code CLI",
+	"codex":  "Codex CLI",
+}
+
+// detectAgentCLIs reports which preset agent CLIs are on PATH.
+func detectAgentCLIs() map[string]bool {
+	out := map[string]bool{}
+	for name := range agentCLIPresets {
+		_, err := exec.LookPath(name)
+		out[name] = err == nil
+	}
+	return out
+}
+
+// applyAgentCLIPreset adds (or refreshes) a cli provider for a known agent
+// CLI and makes it the primary route, so a subscription sign-in replaces an
+// API key. The command is stored as an absolute path because the capture
+// service runs under systemd --user, whose PATH usually lacks the user's
+// shell additions (~/.local/bin, wrapper dirs). allow_hot_path is set: the
+// user is choosing this CLI as the vision provider, which is the hot path.
+// An existing provider keeps its timeout, env passthrough and scratch_home.
+func applyAgentCLIPreset(cfg *Config, name string, lookPath func(string) (string, error)) (Provider, error) {
+	id, ok := agentCLIPresets[name]
+	if !ok {
+		return Provider{}, fmt.Errorf("unknown agent CLI %q (supported: claude, codex)", name)
+	}
+	path, err := lookPath(name)
+	if err != nil {
+		return Provider{}, fmt.Errorf("%s not found on PATH — install it and sign in first", name)
+	}
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	p := Provider{
+		ID: id, Name: agentCLINames[name], Kind: "cli",
+		Command: path, Args: cliPresetArgs(name),
+		Vision: true, Chat: true, Enabled: true, AllowHotPath: true,
+	}
+	cfg.Providers = effectiveProviders(*cfg)
+	replaced := false
+	for i := range cfg.Providers {
+		if cfg.Providers[i].ID != id {
+			continue
+		}
+		old := cfg.Providers[i]
+		p.CLITimeoutSec, p.EnvPassthrough, p.ScratchHome = old.CLITimeoutSec, old.EnvPassthrough, old.ScratchHome
+		cfg.Providers[i] = p
+		replaced = true
+	}
+	if !replaced {
+		cfg.Providers = append(cfg.Providers, p)
+	}
+	cfg.Routing.Primary = id
+	return p, nil
 }
 
 // cliArgDenied reports whether an argv token is a denied flag. Long flags are

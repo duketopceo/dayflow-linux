@@ -485,7 +485,7 @@ func runProvider(cfg Config, args []string, jsonOut bool) error {
 		}
 		fmt.Println("added provider", id)
 		if kind == "cli" {
-			fmt.Printf("cli provider: set its command next, e.g. `dayflow provider set %s command cursor-agent`\n", id)
+			fmt.Printf("cli provider: set its command next, e.g. `dayflow provider set %s command cursor-agent` (or use `dayflow provider use-cli claude|codex`)\n", id)
 			fmt.Println("note: the CLI forwards prompts (and any frames it reads) to its own model backend — a local subprocess does not keep data local")
 		}
 		return nil
@@ -577,7 +577,7 @@ func runProvider(cfg Config, args []string, jsonOut bool) error {
 		}
 		if p.Kind == "cli" {
 			if cliCommandDenied(p.Command) {
-				return fmt.Errorf("provider %s: command %q is an interpreter (sh/python/node/...) that would run the prompt as code — pick an agent CLI like cursor-agent or opencode", p.ID, filepath.Base(p.Command))
+				return fmt.Errorf("provider %s: command %q is an interpreter (sh/python/node/...) that would run the prompt as code — pick an agent CLI like claude, codex, cursor-agent or opencode", p.ID, filepath.Base(p.Command))
 			}
 			if err := validateCLIArgs(p.Args); err != nil {
 				return fmt.Errorf("provider %s: %w", p.ID, err)
@@ -587,6 +587,22 @@ func runProvider(cfg Config, args []string, jsonOut bool) error {
 			return err
 		}
 		fmt.Printf("set %s.%s\n", p.ID, args[2])
+		return nil
+
+	case "use-cli":
+		if len(args) < 2 {
+			return fmt.Errorf("usage: dayflow provider use-cli <claude|codex>")
+		}
+		p, err := applyAgentCLIPreset(&cfg, strings.ToLower(args[1]), exec.LookPath)
+		if err != nil {
+			return err
+		}
+		if err := writeConfig(cfg); err != nil {
+			return err
+		}
+		fmt.Printf("provider %s: %s, routed as primary (no API key needed)\n", p.ID, p.Command)
+		fmt.Println("note: frames and prompts go to the CLI's own model backend (Anthropic for claude, OpenAI for codex) under your subscription")
+		fmt.Printf("check it with: dayflow provider test %s\n", p.ID)
 		return nil
 
 	case "remove":
@@ -656,5 +672,5 @@ func runProvider(cfg Config, args []string, jsonOut bool) error {
 		fmt.Printf("provider %s OK: %q (tokens %d+%d)\n", p.ID, truncate(text, 80), pt, ct)
 		return nil
 	}
-	return fmt.Errorf("unknown provider subcommand %q (list, add, set, remove, test)", sub)
+	return fmt.Errorf("unknown provider subcommand %q (list, add, set, use-cli, remove, test)", sub)
 }
